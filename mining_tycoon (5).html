@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MINING TYCOON</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body { margin: 0; overflow: hidden; font-family: 'Inter', sans-serif; background-color: #111; touch-action: none; }
+        canvas { display: block; width: 100vw; height: 100vh; }
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .pointer-events-auto { pointer-events: auto; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 3px; }
+        .progress-bar { transition: width 0.2s ease, background-color 0.5s ease; }
+        .modal-bg { backdrop-filter: blur(8px); }
+    </style>
+</head>
+<body>
+
+<!-- Toast Notification Container -->
+<div id="toast-container" class="absolute top-28 right-6 flex flex-col gap-3 z-50 pointer-events-none"></div>
+
+<div id="ui-layer" class="flex flex-col justify-between p-4 md:p-6">
+    <div class="flex flex-col gap-4 w-full">
+        <div class="bg-blue-900/90 text-white p-3 rounded-xl shadow-lg border border-blue-400 pointer-events-auto text-center mx-auto max-w-2xl w-full transition-all flex justify-between items-center px-6">
+            <div class="text-left">
+                <span class="font-bold uppercase tracking-wider text-xs text-blue-200 block">Weather</span>
+                <span class="text-lg font-black" id="ui-weather">SUNNY</span>
+            </div>
+            <div class="text-center">
+                <span class="font-bold uppercase tracking-wider text-xs text-blue-200 block">Current Objective</span>
+                <span class="text-lg font-black" id="ui-objective-text">Phase 1: Mine Coal. Generate $300 Capital.</span>
+            </div>
+            <div class="text-right">
+                <span class="font-bold uppercase tracking-wider text-xs text-blue-200 block">Grid Status</span>
+                <span class="text-lg font-black text-green-400" id="ui-grid">STABLE</span>
+            </div>
+        </div>
+
+        <div class="flex justify-between items-start gap-4">
+            <div class="bg-gray-900/90 text-white p-4 rounded-xl shadow-lg border border-gray-700 flex-1 max-w-sm pointer-events-auto">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm text-gray-400 font-semibold uppercase tracking-wider">Capital</span>
+                    <span class="text-green-400 font-bold text-lg" id="ui-money">$0</span>
+                </div>
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm text-gray-400 font-semibold uppercase tracking-wider">Coal Held</span>
+                    <span class="text-white font-bold" id="ui-inventory">0 / 5</span>
+                </div>
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm text-gray-400 font-semibold uppercase tracking-wider">Active Power</span>
+                    <span class="text-blue-400 font-bold" id="ui-energy">0 kW</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-gray-400 font-semibold uppercase tracking-wider">Battery Charge</span>
+                    <span class="text-yellow-400 font-bold" id="ui-battery">0%</span>
+                </div>
+            </div>
+
+            <div class="bg-gray-900/90 text-white p-4 rounded-xl shadow-lg border border-gray-700 flex-1 max-w-md pointer-events-auto">
+                <div class="flex justify-between items-end mb-2">
+                    <div>
+                        <h2 class="text-lg font-bold leading-none">Global Smog Level</h2>
+                        <p class="text-xs text-gray-400 mt-1" id="ui-status-text">Air quality optimal.</p>
+                    </div>
+                    <span class="text-xl font-black" id="ui-pollution-pct">0%</span>
+                </div>
+                <div class="h-4 w-full bg-gray-800 rounded-full overflow-hidden border border-gray-700 relative">
+                    <div id="ui-pollution-bar" class="h-full bg-green-500 progress-bar w-0"></div>
+                    <div class="absolute top-0 bottom-0 left-[30%] border-l border-white/20"></div>
+                    <div class="absolute top-0 bottom-0 left-[70%] border-l border-red-500/50"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tax Report Popup -->
+        <div id="tax-report" class="absolute inset-0 z-50 flex items-center justify-center bg-black/80 modal-bg pointer-events-auto p-4 hidden">
+            <div class="bg-gray-900 border-4 border-red-600 p-8 rounded-2xl max-w-lg w-full text-white shadow-2xl">
+                <h1 class="text-4xl font-black text-red-500 mb-6 text-center tracking-wider">DA TAXMAN'S INVOICE</h1>
+                <div id="tax-details" class="text-lg space-y-3 font-mono mb-6"></div>
+                <button onclick="closeTaxReport()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-4 rounded-xl transition-all shadow-lg">Continue</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="build-menu" class="bg-gray-900/95 text-white p-4 rounded-xl shadow-2xl border border-gray-700 pointer-events-auto self-center max-w-4xl w-full flex gap-4 overflow-x-auto hidden">
+        <div class="flex-shrink-0 flex items-center justify-center bg-gray-800 p-3 rounded-lg border border-gray-600">
+            <span class="text-xs text-gray-400 font-bold uppercase" style="writing-mode: vertical-rl; transform: rotate(180deg);">Investments</span>
+        </div>
+        
+        <button onclick="buyBuilding('solar')" class="flex-shrink-0 bg-gray-800 hover:bg-gray-700 transition-colors p-3 rounded-lg border border-gray-600 flex flex-col items-center min-w-[140px] group disabled:opacity-50 disabled:cursor-not-allowed" id="btn-solar">
+            <div class="w-10 h-10 bg-blue-900 border-2 border-blue-400 flex gap-0.5 p-0.5 mb-2 group-hover:scale-110 transition-transform">
+                <div class="flex-1 bg-blue-500"></div><div class="flex-1 bg-blue-500"></div><div class="flex-1 bg-blue-500"></div>
+            </div>
+            <span class="font-bold text-sm">Solar Array</span>
+            <span class="text-green-400 text-xs mt-1">Cost: $400</span>
+            <span class="text-gray-400 text-[10px] mt-1 text-center">Fails at Night & Rain<br><span class="text-red-400">Needs Maintenance</span></span>
+        </button>
+
+        <button onclick="buyBuilding('wind')" class="flex-shrink-0 bg-gray-800 hover:bg-gray-700 transition-colors p-3 rounded-lg border border-gray-600 flex flex-col items-center min-w-[140px] group disabled:opacity-50 disabled:cursor-not-allowed" id="btn-wind">
+            <div class="w-10 h-10 mb-2 relative group-hover:scale-110 transition-transform">
+                <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-8 bg-gray-300"></div>
+                <div class="absolute top-1 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full border-2 border-dashed border-gray-300"></div>
+            </div>
+            <span class="font-bold text-sm">Wind Turbine</span>
+            <span class="text-green-400 text-xs mt-1">Cost: $600</span>
+            <span class="text-gray-400 text-[10px] mt-1 text-center">Fails in Rainstorm<br><span class="text-red-400">Needs Maintenance</span></span>
+        </button>
+
+        <button onclick="buyBuilding('battery')" class="flex-shrink-0 bg-gray-800 hover:bg-gray-700 transition-colors p-3 rounded-lg border border-gray-600 flex flex-col items-center min-w-[140px] group disabled:opacity-50 disabled:cursor-not-allowed" id="btn-battery">
+            <div class="w-10 h-10 mb-2 relative group-hover:scale-110 transition-transform flex flex-col items-center justify-end">
+                <div class="w-4 h-2 bg-gray-400 rounded-t-sm"></div>
+                <div class="w-8 h-8 bg-gray-700 border-2 border-gray-400 rounded-b-sm flex items-end p-0.5"><div class="w-full h-1/2 bg-yellow-400"></div></div>
+            </div>
+            <span class="font-bold text-sm">Li-ion Battery</span>
+            <span class="text-green-400 text-xs mt-1">Cost: $300</span>
+            <span class="text-gray-400 text-[10px] mt-1 text-center">Prevents Blackouts<br><span class="text-red-400">+15 Mfg Smog</span></span>
+        </button>
+
+        <button onclick="buyBuilding('tree')" class="flex-shrink-0 bg-gray-800 hover:bg-gray-700 transition-colors p-3 rounded-lg border border-gray-600 flex flex-col items-center min-w-[140px] group disabled:opacity-50 disabled:cursor-not-allowed" id="btn-tree">
+            <div class="w-10 h-10 mb-2 relative group-hover:scale-110 transition-transform flex flex-col justify-end items-center pb-1">
+                <div class="w-5 h-5 bg-green-500 rounded-full z-10"></div>
+                <div class="w-2 h-4 bg-yellow-800 -mt-1"></div>
+            </div>
+            <span class="font-bold text-sm">Plant Trees</span>
+            <span class="text-green-400 text-xs mt-1">Cost: $100</span>
+            <span class="text-gray-400 text-[10px] mt-1 text-center">Scrub Smog (-1.2/s)<br>Zero Emissions</span>
+        </button>
+
+        <!-- Upgrades Separator -->
+        <div class="flex-shrink-0 flex items-center justify-center bg-gray-800 p-3 rounded-lg border border-purple-600 ml-2 hidden" id="upgrade-divider">
+            <span class="text-xs text-purple-400 font-bold uppercase" style="writing-mode: vertical-rl; transform: rotate(180deg);">Upgrades</span>
+        </div>
+        
+        <button onclick="upgradeTech('solar')" class="flex-shrink-0 bg-gray-800 hover:bg-gray-700 transition-colors p-3 rounded-lg border border-purple-600 flex flex-col items-center min-w-[140px] group disabled:opacity-50 disabled:cursor-not-allowed hidden" id="btn-up-solar">
+            <div class="w-10 h-10 bg-purple-900 border-2 border-purple-400 flex items-center justify-center rounded-full mb-2 group-hover:scale-110 transition-transform"><span class="font-black text-white">^</span></div>
+            <span class="font-bold text-sm text-purple-300">Solar <span id="lbl-lvl-solar">Lvl 1</span></span>
+            <span class="text-green-400 text-xs mt-1" id="lbl-cost-solar">Cost: $1000</span>
+            <span class="text-gray-400 text-[10px] mt-1 text-center">x4 Power & Profit<br><span class="text-red-400">+20% Smog</span></span>
+        </button>
+
+        <button onclick="upgradeTech('wind')" class="flex-shrink-0 bg-gray-800 hover:bg-gray-700 transition-colors p-3 rounded-lg border border-purple-600 flex flex-col items-center min-w-[140px] group disabled:opacity-50 disabled:cursor-not-allowed hidden" id="btn-up-wind">
+            <div class="w-10 h-10 bg-purple-900 border-2 border-purple-400 flex items-center justify-center rounded-full mb-2 group-hover:scale-110 transition-transform"><span class="font-black text-white">^</span></div>
+            <span class="font-bold text-sm text-purple-300">Wind <span id="lbl-lvl-wind">Lvl 1</span></span>
+            <span class="text-green-400 text-xs mt-1" id="lbl-cost-wind">Cost: $1500</span>
+            <span class="text-gray-400 text-[10px] mt-1 text-center">x4 Power & Profit<br><span class="text-red-400">+20% Smog</span></span>
+        </button>
+
+        <button onclick="upgradeTech('battery')" class="flex-shrink-0 bg-gray-800 hover:bg-gray-700 transition-colors p-3 rounded-lg border border-purple-600 flex flex-col items-center min-w-[140px] group disabled:opacity-50 disabled:cursor-not-allowed hidden" id="btn-up-battery">
+            <div class="w-10 h-10 bg-purple-900 border-2 border-purple-400 flex items-center justify-center rounded-full mb-2 group-hover:scale-110 transition-transform"><span class="font-black text-white">^</span></div>
+            <span class="font-bold text-sm text-purple-300">Battery <span id="lbl-lvl-battery">Lvl 1</span></span>
+            <span class="text-green-400 text-xs mt-1" id="lbl-cost-battery">Cost: $1000</span>
+            <span class="text-gray-400 text-[10px] mt-1 text-center">x2 Storage Capacity<br><span class="text-red-400">+10% Smog</span></span>
+        </button>
+    </div>
+</div>
+
+<div id="modal-intro" class="absolute inset-0 z-50 flex items-center justify-center bg-black/80 modal-bg pointer-events-auto p-4">
+    <div class="bg-gray-900 border border-gray-700 p-8 rounded-2xl max-w-2xl w-full text-white shadow-2xl">
+        <h1 class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-red-500 mb-4">MINING TYCOON</h1>
+        <p class="text-lg text-gray-300 mb-4">The grid is now dynamic. You must balance the ecosystem and the economy.</p>
+        <ul class="list-disc pl-5 text-gray-400 mb-6 space-y-2">
+            <li><strong class="text-white">Weather Intermittency:</strong> Solar dies at night. Wind dies on sunny days.</li>
+            <li><strong class="text-white">Grid Blackouts:</strong> If the weather stops your renewables, your profits crash to $0.</li>
+            <li><strong class="text-white">Battery Storage:</strong> Unlock batteries later to store power and survive bad weather.</li>
+        </ul>
+        <button onclick="startGame()" class="w-full bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-500 hover:to-blue-500 text-white font-bold py-4 rounded-xl shadow-lg transition-all transform hover:scale-[1.02]">Begin Simulation</button>
+    </div>
+</div>
+
+<div id="modal-phase1" class="absolute inset-0 z-50 flex items-center justify-center bg-black/90 modal-bg pointer-events-auto p-4 hidden">
+    <div class="bg-gray-900 border border-red-700 p-8 rounded-2xl max-w-md w-full text-white shadow-2xl text-center">
+        <h1 class="text-3xl font-black mb-4 text-red-500">PROFIT AT WHAT COST?</h1>
+        <p class="text-lg text-gray-300 mb-6">You hit $300, but the environment is failing. Next up, try planting trees to fix it (Warning: $2/s operating cost).</p>
+        <button onclick="startPhase2()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-3 rounded-xl transition-all">Enter Phase 2</button>
+    </div>
+</div>
+
+<div id="modal-phase2" class="absolute inset-0 z-50 flex items-center justify-center bg-black/90 modal-bg pointer-events-auto p-4 hidden">
+    <div class="bg-gray-900 border border-yellow-700 p-8 rounded-2xl max-w-md w-full text-white shadow-2xl text-center">
+        <h1 class="text-3xl font-black mb-4 text-yellow-500">THE GRID RISK</h1>
+        <p class="text-lg text-gray-300 mb-6">You stabilized the smog. Now, survive grid shifts. Reach $1000 capital to advance. Brace yourself for blackouts until you unlock battery tech in Phase 4.</p>
+        <button onclick="startPhase3()" class="w-full bg-yellow-700 hover:bg-yellow-600 text-white font-bold py-3 rounded-xl transition-all">Enter Phase 3</button>
+    </div>
+</div>
+
+<div id="modal-choice" class="absolute inset-0 z-50 flex items-center justify-center bg-black/90 modal-bg pointer-events-auto p-4 hidden">
+    <div class="bg-gray-900 border border-purple-700 p-8 rounded-2xl max-w-2xl w-full text-white shadow-2xl flex flex-col items-center">
+        <h1 class="text-3xl font-black mb-6 text-purple-500 text-center">CHOOSE YOUR PATH</h1>
+        <div class="flex gap-6 w-full max-md:flex-col">
+            <button onclick="choosePath('green')" class="flex-1 bg-green-700 hover:bg-green-600 text-white font-bold py-6 rounded-xl transition-all text-xl border-2 border-green-500 shadow-lg shadow-green-900/50">Go to renewable energy</button>
+            <button onclick="choosePath('coal')" class="flex-1 bg-red-700 hover:bg-red-600 text-white font-bold py-6 rounded-xl transition-all text-xl border-2 border-red-500 shadow-lg shadow-red-900/50">Keep as is</button>
+        </div>
+    </div>
+</div>
+
+<div id="modal-phase4-green" class="absolute inset-0 z-50 flex items-center justify-center bg-black/90 modal-bg pointer-events-auto p-4 hidden">
+    <div class="bg-gray-900 border border-green-700 p-8 rounded-2xl max-w-md w-full text-white shadow-2xl text-center">
+        <h1 class="text-3xl font-black mb-4 text-green-500">THE GREEN TRANSITION</h1>
+        <p class="text-lg text-gray-300 mb-6">You stabilized the grid. Now, the government has banned coal. Reach 100kW of clean power and $1,000,000 to win. Using coal now results in heavy fines.</p>
+        <button onclick="startPhase4Green()" class="w-full bg-green-700 hover:bg-green-600 text-white font-bold py-3 rounded-xl transition-all">Enter Phase 4</button>
+    </div>
+</div>
+
+<div id="modal-phase4-coal" class="absolute inset-0 z-50 flex items-center justify-center bg-black/90 modal-bg pointer-events-auto p-4 hidden">
+    <div class="bg-gray-900 border border-red-700 p-8 rounded-2xl max-w-md w-full text-white shadow-2xl text-center">
+        <h1 class="text-3xl font-black mb-4 text-red-500">LATE STAGE CAPITALISM</h1>
+        <p class="text-lg text-gray-300 mb-6">The government has given up. The ecosystem is failing fast. Hoard $1,000,000 before everything completely collapses.</p>
+        <button onclick="startPhase4Coal()" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-3 rounded-xl transition-all">Enter Phase 4</button>
+    </div>
+</div>
+
+<div id="modal-end" class="absolute inset-0 z-50 flex items-center justify-center bg-black/90 modal-bg pointer-events-auto p-4 hidden">
+    <div class="bg-gray-900 border border-gray-700 p-8 rounded-2xl max-w-3xl w-full text-white shadow-2xl text-center my-8">
+        <h1 id="end-title" class="text-4xl font-black mb-4">GAME OVER</h1>
+        <p id="end-desc" class="text-lg text-gray-300 mb-8">The ecosystem has collapsed.</p>
+        <button onclick="location.reload()" class="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-4 rounded-xl transition-all">Restart Simulation</button>
+    </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const uiMoney = document.getElementById('ui-money');
+    const uiInventory = document.getElementById('ui-inventory');
+    const uiEnergy = document.getElementById('ui-energy');
+    const uiBattery = document.getElementById('ui-battery');
+    const uiWeather = document.getElementById('ui-weather');
+    const uiGrid = document.getElementById('ui-grid');
+    const uiPollutionPct = document.getElementById('ui-pollution-pct');
+    const uiPollutionBar = document.getElementById('ui-pollution-bar');
+    const uiStatusText = document.getElementById('ui-status-text');
+    
+    const btnSolar = document.getElementById('btn-solar');
+    const btnWind = document.getElementById('btn-wind');
+    const btnBattery = document.getElementById('btn-battery');
+    const btnTree = document.getElementById('btn-tree');
+
+    let gameState = 'START';
+    let lastTime = 0;
+    let currentPhase = 1;
+    let chosenPath = '';
+    
+    let money = 0;
+    let pollution = 0;
+    let activeEnergy = 0;
+    
+    let upgrades = {
+        solar: { level: 1, cost: 1000, mult: 4, costMult: 5 },
+        wind: { level: 1, cost: 1500, mult: 4, costMult: 5 },
+        battery: { level: 1, cost: 1000, mult: 2, costMult: 4 }
+    };
+    
+    let screenShake = 0;
+    
+    // Grid Risk Variables
+    const weathers = ['SUNNY', 'NIGHT', 'WINDY', 'RAINSTORM'];
+    let currentWeather = 'SUNNY';
+    let previousWeather = 'SUNNY';
+    let weatherTimer = 15; // Changes every 15 seconds
+    let batteryCharge = 0;
+    let maxBatteryCapacity = 0;
+    let isBlackout = false;
+    
+    // Tax System
+    let taxTimer = 30;
+    const taxMan = { active: false, x: 0, y: 0, speed: 450, state: 'chasing', moveTime: 0, punchTimer: 0, lastInvoice: '' };
+    
+    // Janitor System
+    const janitor = { active: false, x: 900, y: 800, speed: 250, state: 'idle', target: null, workTimer: 0, moveTime: 0, dir: 1 };
+
+    let worldWidth = 2000;
+    let worldHeight = 1500;
+    let camera = { x: 0, y: 0 };
+    
+    let introTimer = 0;
+    let initialTrees = [];
+    let introBuilders = [];
+
+    const player = { x: 1000, y: 750, radius: 15, speed: 300, baseSpeed: 300, vx: 0, vy: 0, inventory: 0, maxInventory: 5, actionTimer: 0, actionMax: 0.5, knockdownTimer: 0 };
+    const keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false, Shift: false };
+
+    const coalZone = { x: 700, y: 650, width: 200, height: 200, type: 'coal' };
+    const powerPlantZone = { x: 1200, y: 650, width: 250, height: 200, type: 'plant' };
+
+    const buildings = [];
+    let particles = [];
+    let fractionalTreeLoss = 0;
+
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    window.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = true; });
+    window.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = false; });
+
+    // Toast Notification System
+    function showToast(title, message, borderColor = 'border-blue-500', icon = '💡') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = `bg-gray-900 border-2 ${borderColor} p-3 rounded-lg shadow-2xl transform transition-all duration-300 translate-x-[120%] flex items-center gap-3 w-72 pointer-events-none`;
+        toast.innerHTML = `
+            <div class="text-2xl">${icon}</div>
+            <div class="flex flex-col">
+                <span class="font-bold text-sm text-white uppercase tracking-wider">${title}</span>
+                <span class="text-xs text-gray-400 leading-tight">${message}</span>
+            </div>
+        `;
+        container.appendChild(toast);
+        
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-[120%]');
+            });
+        });
+        
+        setTimeout(() => {
+            toast.classList.add('translate-x-[120%]');
+            setTimeout(() => toast.remove(), 300);
+        }, 3500);
+    }
+
+    const COSTS = {
+        solar: { price: 400, energy: 10, income: 6, mfgEmissions: 5 },
+        wind: { price: 600, energy: 20, income: 12, mfgEmissions: 25 },
+        battery: { price: 300, capacity: 100, mfgEmissions: 15 },
+        tree: { price: 100, income: 0, pollutionReduction: 1.2, mfgEmissions: 0 }
+    };
+
+    function spawnFloatingText(x, y, text, color) { particles.push({ type: 'text', x, y, text, color, life: 2, maxLife: 2, vy: -30 }); }
+    function spawnSmoke(x, y, amt, ints) { for (let i=0; i<amt; i++) particles.push({ type: 'smoke', x: x+(Math.random()*100-50), y: y+(Math.random()*20-10), vx: (Math.random()*20-10)+(ints*10), vy: -(Math.random()*50+50)-(ints*50), size: Math.random()*20+10+(ints*10), life: Math.random()*2+1, maxLife: 3 }); }
+
+    function buyBuilding(type) {
+        if (money >= COSTS[type].price) {
+            money -= COSTS[type].price;
+            let typeCount = buildings.filter(b => b.type === type).length;
+            let bx, by;
+
+            if (type === 'solar') {
+                bx = 600 + (typeCount % 5) * 90;
+                by = 400 + Math.floor(typeCount / 5) * 110;
+            } else if (type === 'wind') {
+                bx = 1150 + (typeCount % 4) * 120; 
+                by = 400 + Math.floor(typeCount / 4) * 140;
+            } else if (type === 'battery') {
+                bx = 950 + (typeCount % 5) * 90;
+                by = 950 + Math.floor(typeCount / 5) * 80;
+            } else if (type === 'tree') {
+                bx = 700 + (typeCount % 10) * 50;
+                by = 950 + Math.floor(typeCount / 10) * 50;
+            }
+            
+            let itcRebate = (type === 'solar' || type === 'wind') ? Math.floor(COSTS[type].price * 0.30) : 0;
+            buildings.push({ type: type, x: bx, y: by, timer: Math.random() * 100, age: 0, nextRegularRepair: 50, needsStormRepair: false, beingRepaired: false, pendingRebate: itcRebate, rebateTimer: itcRebate > 0 ? 2.0 : 0 });
+            
+            if (COSTS[type].mfgEmissions > 0) {
+                pollution += COSTS[type].mfgEmissions;
+                showToast('Heavy Industry', `+${COSTS[type].mfgEmissions}% Smog added to atmosphere.`, 'border-red-500', '🏭');
+                spawnSmoke(bx, by, 5, 0.5);
+            }
+
+            if (type === 'solar') {
+                fractionalTreeLoss += 0.5;
+                if (fractionalTreeLoss >= 1) {
+                    fractionalTreeLoss -= 1;
+                    showToast('Deforestation', 'Solar farm displaced a local tree.', 'border-yellow-500', '🪓');
+                    
+                    let aliveTrees = initialTrees.filter(t => !t.destroyed);
+                    if (aliveTrees.length > 0) {
+                        let t = aliveTrees[Math.floor(Math.random() * aliveTrees.length)];
+                        t.destroyed = true;
+                        spawnSmoke(t.x, t.y, 8, 1);
+                    }
+                }
+            }
+
+            if (type === 'battery') maxBatteryCapacity = buildings.filter(b => b.type === 'battery').length * COSTS.battery.capacity;
+            updateUI();
+        }
+    }
+
+    function upgradeTech(type) {
+        let upg = upgrades[type];
+        if (money >= upg.cost) {
+            money -= upg.cost;
+            upg.level++;
+            upg.cost *= upg.costMult;
+            
+            if (type === 'battery') {
+                COSTS.battery.capacity *= upg.mult;
+                maxBatteryCapacity = buildings.filter(b => b.type === 'battery').length * COSTS.battery.capacity;
+            } else {
+                COSTS[type].income *= upg.mult;
+                COSTS[type].energy *= upg.mult;
+            }
+            
+            let smogCost = type === 'battery' ? 10 : 20;
+            pollution += smogCost;
+            spawnSmoke(player.x, player.y, 8, 1.0);
+            
+            showToast('Tech Upgraded', `${type.toUpperCase()} Lvl ${upg.level}! (+${smogCost}% Smog)`, 'border-purple-500', '⏫');
+            updateUI();
+        }
+    }
+
+    function update(dt) {
+        if (gameState === 'INTRO_ANIMATION') {
+            introTimer += dt;
+            
+            introBuilders.forEach(builder => {
+                if (!builder.target || builder.target.destroyed) {
+                    let aliveTrees = initialTrees.filter(t => !t.destroyed);
+                    if (aliveTrees.length > 0) {
+                        builder.target = aliveTrees[Math.floor(Math.random() * aliveTrees.length)];
+                    } else {
+                        builder.target = { x: builder.x > 1000 ? 2500 : -500, y: builder.y > 750 ? 2000 : -500, destroyed: false, isEscape: true };
+                    }
+                }
+
+                if (builder.target) {
+                    let dx = builder.target.x - builder.x;
+                    let dy = builder.target.y - builder.y;
+                    let dist = Math.hypot(dx, dy);
+
+                    if (dist > 5) {
+                        builder.x += (dx / dist) * builder.speed * dt;
+                        builder.y += (dy / dist) * builder.speed * dt;
+                    } else if (!builder.target.isEscape) {
+                        builder.target.destroyed = true;
+                        spawnSmoke(builder.target.x, builder.target.y, 10, 1.5);
+                        builder.target = null;
+                    }
+                }
+                
+                if (Math.random() < 0.2 && builder.x > 0 && builder.x < worldWidth) spawnSmoke(builder.x, builder.y, 1, 0.5);
+            });
+
+            if (introTimer > 5) {
+                let dx = 800 - player.x;
+                let dy = 750 - player.y;
+                let dist = Math.hypot(dx, dy);
+                if (dist > 5) {
+                    player.vx = (dx / dist) * player.speed * 0.5;
+                    player.vy = (dy / dist) * player.speed * 0.5;
+                } else {
+                    player.vx *= 0.8; player.vy *= 0.8;
+                }
+            } else {
+                player.vx = 0; player.vy = 0;
+            }
+
+            player.x = Math.max(player.radius, Math.min(worldWidth - player.radius, player.x + player.vx * dt));
+            player.y = Math.max(player.radius, Math.min(worldHeight - player.radius, player.y + player.vy * dt));
+
+            if (Math.abs(player.vx) > 0.1 || Math.abs(player.vy) > 0.1) {
+                player.moveTime = (player.moveTime || 0) + dt;
+                player.armExt = Math.min(1.0, (player.armExt || 0) + dt * 6);
+            } else {
+                player.moveTime = 0;
+                player.armExt = Math.max(0.0, (player.armExt || 0) - dt * 6);
+            }
+            player.armWave = (player.armWave || 0) + dt;
+
+            camera.x = player.x - canvas.width / 2; camera.y = player.y - canvas.height / 2;
+
+            if (introTimer >= 10) {
+                gameState = 'PLAYING';
+                pollution = 15;
+                showToast('Mine Constructed', 'Smog levels increased by 15%.', 'border-red-500', '⛏️');
+            }
+            
+            for (let i = particles.length - 1; i >= 0; i--) { 
+                let p = particles[i]; 
+                p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt; 
+                p.life -= dt; 
+                if (p.life <= 0) particles.splice(i, 1); 
+            }
+            updateUI();
+            return;
+        }
+
+        if (gameState !== 'PLAYING') return;
+
+        // Weather Logic
+        weatherTimer -= dt;
+        previousWeather = currentWeather;
+        if (weatherTimer <= 0) {
+            currentWeather = weathers[Math.floor(Math.random() * weathers.length)];
+            weatherTimer = 15;
+            let icon = currentWeather === 'SUNNY' ? '☀️' : (currentWeather === 'NIGHT' ? '🌙' : (currentWeather === 'RAINSTORM' ? '⛈️' : '💨'));
+            let border = currentWeather === 'SUNNY' ? 'border-yellow-500' : (currentWeather === 'NIGHT' ? 'border-indigo-500' : (currentWeather === 'RAINSTORM' ? 'border-blue-500' : 'border-gray-400'));
+            showToast('Weather Shift', `The weather is now ${currentWeather}.`, border, icon);
+        }
+
+        if (previousWeather === 'RAINSTORM' && currentWeather !== 'RAINSTORM') {
+            buildings.forEach(b => { if (b.type === 'solar') b.needsStormRepair = true; });
+        }
+
+        if (player.knockdownTimer > 0) {
+            player.knockdownTimer -= dt;
+            player.vx = 0; player.vy = 0;
+            player.moveTime = 0;
+            player.armExt = Math.max(0.0, (player.armExt || 0) - dt * 6);
+        } else {
+            let sprintMult = keys.Shift ? 1.5 : 1.0;
+            player.speed = player.baseSpeed * sprintMult * (pollution > 70 ? 0.5 : (pollution > 30 ? 0.8 : 1.0));
+
+            let dx = (keys.d || keys.ArrowRight) - (keys.a || keys.ArrowLeft);
+            let dy = (keys.s || keys.ArrowDown) - (keys.w || keys.ArrowUp);
+
+            if (dx !== 0 || dy !== 0) {
+                let len = Math.hypot(dx, dy);
+                player.vx = (dx / len) * player.speed; player.vy = (dy / len) * player.speed;
+            } else {
+                player.vx *= 0.8; player.vy *= 0.8;
+                if (Math.abs(player.vx) < 1) player.vx = 0; if (Math.abs(player.vy) < 1) player.vy = 0;
+            }
+        }
+
+        player.x = Math.max(player.radius, Math.min(worldWidth - player.radius, player.x + player.vx * dt));
+        player.y = Math.max(player.radius, Math.min(worldHeight - player.radius, player.y + player.vy * dt));
+
+        if ((Math.abs(player.vx) > 0.1 || Math.abs(player.vy) > 0.1) && player.knockdownTimer <= 0) {
+            player.moveTime = (player.moveTime || 0) + dt;
+            player.armExt = Math.min(1.0, (player.armExt || 0) + dt * 6);
+        } else {
+            player.moveTime = 0;
+            player.armExt = Math.max(0.0, (player.armExt || 0) - dt * 6);
+        }
+        player.armWave = (player.armWave || 0) + dt;
+
+        camera.x = player.x - canvas.width / 2; camera.y = player.y - canvas.height / 2;
+
+        let isActing = false;
+
+        if (player.knockdownTimer <= 0) {
+            let inCoal = (player.x > coalZone.x && player.x < coalZone.x + coalZone.width && player.y > coalZone.y && player.y < coalZone.y + coalZone.height);
+            if (inCoal && player.inventory < player.maxInventory) {
+                isActing = true;
+                player.actionTimer += dt;
+                if (player.actionTimer >= player.actionMax) { player.inventory++; player.actionTimer = 0; spawnFloatingText(player.x, player.y - 20, "+1 Coal", '#78716c'); }
+            }
+
+            let inPlant = (player.x > powerPlantZone.x && player.x < powerPlantZone.x + powerPlantZone.width && player.y > powerPlantZone.y && player.y < powerPlantZone.y + powerPlantZone.height);
+            if (inPlant && player.inventory > 0) {
+                isActing = true;
+                player.actionTimer += dt;
+                if (player.actionTimer >= player.actionMax * 0.5) { 
+                    player.inventory--; 
+                    
+                    if (chosenPath === 'green' && currentPhase === 4) {
+                        money -= 100;
+                        pollution += 15;
+                        spawnFloatingText(powerPlantZone.x + 125, powerPlantZone.y - 40, "COAL BANNED! -$100", '#ef4444');
+                    } else if (chosenPath === 'coal' && currentPhase === 4) {
+                        money += 120;
+                        pollution += 15;
+                    } else {
+                        money += (currentPhase === 3 ? 80 : 50); 
+                        pollution += (currentPhase === 3 ? 10 : 8); 
+                    }
+                    
+                    player.actionTimer = 0; spawnSmoke(powerPlantZone.x + 125, powerPlantZone.y, 10, 1); 
+                }
+            }
+        }
+        
+        if (!isActing) player.actionTimer = 0;
+
+        // Janitor Logic
+        if (!janitor.active) {
+            let jTarget = buildings.find(b => (b.type === 'solar' || b.type === 'wind') && (b.needsStormRepair || b.age >= b.nextRegularRepair) && !b.beingRepaired);
+            if (jTarget) {
+                janitor.active = true;
+                janitor.x = player.x + (Math.random() > 0.5 ? 1200 : -1200);
+                janitor.y = player.y + (Math.random() > 0.5 ? 900 : -900);
+                janitor.target = jTarget;
+                jTarget.beingRepaired = true;
+                janitor.state = 'moving';
+            }
+        } else {
+            if (janitor.state === 'moving' && janitor.target) {
+                let dx = janitor.target.x - janitor.x;
+                let dy = janitor.target.y - janitor.y;
+                let dist = Math.hypot(dx, dy);
+                janitor.dir = dx < 0 ? -1 : 1;
+
+                if (dist > 30) {
+                    janitor.x += (dx/dist) * janitor.speed * dt;
+                    janitor.y += (dy/dist) * janitor.speed * dt;
+                    janitor.moveTime += dt;
+                } else {
+                    janitor.state = 'working';
+                    janitor.workTimer = 2; // Takes 2 seconds to fix
+                    janitor.moveTime = 0;
+                }
+            } else if (janitor.state === 'working' && janitor.target) {
+                janitor.workTimer -= dt;
+                if (Math.random() < 0.1) spawnSmoke(janitor.x + (janitor.dir * 15), janitor.y - 20, 1, 0.2); 
+                
+                if (janitor.workTimer <= 0) {
+                    let b = janitor.target;
+                    let cost = b.needsStormRepair ? 80 : 10;
+                    
+                    if (money >= cost) {
+                        money -= cost;
+                        let typeText = b.needsStormRepair ? 'Storm Fix' : 'Maint';
+                        spawnFloatingText(b.x, b.y - 40, `-$${cost} (${typeText})`, '#ef4444');
+                        b.needsStormRepair = false;
+                        b.nextRegularRepair = b.age + 50; 
+                    } else {
+                        spawnFloatingText(b.x, b.y - 40, "No Cash!", '#ef4444');
+                    }
+                    
+                    b.beingRepaired = false;
+                    janitor.target = null;
+
+                    // Check for next target
+                    let nextTarget = buildings.find(b => (b.type === 'solar' || b.type === 'wind') && (b.needsStormRepair || b.age >= b.nextRegularRepair) && !b.beingRepaired);
+                    if (nextTarget) {
+                        janitor.target = nextTarget;
+                        nextTarget.beingRepaired = true;
+                        janitor.state = 'moving';
+                    } else {
+                        janitor.state = 'leaving';
+                    }
+                }
+            } else if (janitor.state === 'leaving') {
+                janitor.y += janitor.speed * dt;
+                janitor.moveTime += dt;
+                if (janitor.y > camera.y + canvas.height + 200) {
+                    janitor.active = false;
+                    janitor.state = 'idle';
+                }
+            }
+        }
+
+        // Complex Grid Logic
+        activeEnergy = 0;
+        let baseIncome = 0;
+        let passiveReduction = 0;
+        let hasRenewables = false;
+
+        buildings.forEach(b => {
+            b.timer += dt;
+            b.age += dt;
+            if (b.type === 'tree') passiveReduction += COSTS.tree.pollutionReduction * dt;
+            
+            if (b.type === 'solar') {
+                hasRenewables = true;
+                let isFunctional = (b.age < b.nextRegularRepair) && !b.needsStormRepair;
+                if (isFunctional && currentWeather !== 'NIGHT' && currentWeather !== 'RAINSTORM') {
+                    activeEnergy += COSTS.solar.energy; baseIncome += COSTS.solar.income;
+                }
+            }
+
+            if (b.type === 'wind') {
+                hasRenewables = true;
+                let isFunctional = (b.age < b.nextRegularRepair) && !b.needsStormRepair;
+                if (isFunctional && currentWeather !== 'RAINSTORM') { 
+                    activeEnergy += COSTS.wind.energy; baseIncome += COSTS.wind.income; 
+                }
+            }
+
+            if (b.rebateTimer > 0) {
+                b.rebateTimer -= dt;
+                if (b.rebateTimer <= 0 && b.pendingRebate > 0) { money += b.pendingRebate; spawnFloatingText(b.x, b.y - 40, `+$${b.pendingRebate} (ITC Credit)`, '#4ade80'); b.pendingRebate = 0; }
+            }
+        });
+
+        // Tax Man Logic
+        if (!taxMan.active) {
+            taxTimer -= dt;
+            if (taxTimer <= 0) {
+                taxMan.active = true;
+                taxMan.x = player.x + (Math.random() > 0.5 ? 800 : -800);
+                taxMan.y = player.y + (Math.random() > 0.5 ? 600 : -600);
+                taxMan.state = 'chasing';
+                showToast('Audit Alert', 'The Taxman is approaching!', 'border-red-500', '🚨');
+            }
+        } else {
+            if (taxMan.state === 'chasing') {
+                let dx = player.x - taxMan.x;
+                let dy = player.y - taxMan.y;
+                let dist = Math.hypot(dx, dy);
+
+                if (dist > 35) {
+                    taxMan.x += (dx / dist) * taxMan.speed * dt;
+                    taxMan.y += (dy / dist) * taxMan.speed * dt;
+                    taxMan.moveTime += dt;
+                } else {
+                    taxMan.state = 'punching';
+                    taxMan.punchTimer = 1.5;
+                    screenShake = 15;
+
+                    let solarCount = buildings.filter(b => b.type === 'solar').length;
+                    let windCount = buildings.filter(b => b.type === 'wind').length;
+                    let baseTax = (chosenPath === 'coal' && currentPhase === 4) ? 150 : 75;
+                    let greenDeductions = (solarCount * 10) + (windCount * 20);
+                    let effectiveBaseTax = Math.max(0, baseTax - greenDeductions);
+                    let carbonTax = 0;
+                    
+                    if (pollution >= 40) {
+                        let excessSmog = pollution - 30;
+                        let penaltyRate = (chosenPath === 'coal' && currentPhase === 4) ? 50 : 35;
+                        carbonTax = Math.floor(excessSmog / 10) * penaltyRate;
+                    }
+                    
+                    let totalTax = effectiveBaseTax + carbonTax;
+                    money -= totalTax;
+
+                    showToast('Audited', `DA TAXMAN collected $${totalTax}.`, 'border-red-500', '💸');
+                    spawnSmoke(player.x, player.y, 8, 1);
+                    
+                    taxMan.lastInvoice = `
+                        <div class="flex justify-between bg-gray-800 p-4 rounded-lg"><span>Base Tax:</span> <span class="text-red-400 font-bold">$${baseTax}</span></div>
+                        <div class="flex justify-between bg-gray-800 p-4 rounded-lg"><span>Green Deductions:</span> <span class="text-green-400 font-bold">-$${Math.min(baseTax, greenDeductions)}</span></div>
+                        <div class="flex justify-between bg-gray-800 p-4 rounded-lg"><span>Carbon Penalty:</span> <span class="text-red-400 font-bold">+$${carbonTax}</span></div>
+                        <div class="border-t-2 border-gray-600 mt-6 pt-6 flex justify-between text-2xl font-black"><span>Total Paid:</span> <span class="text-red-500">-$${totalTax}</span></div>
+                    `;
+                    
+                    player.knockdownTimer = 1.5;
+                    for (let i=0; i<15; i++) {
+                        particles.push({ type: 'money', x: player.x, y: player.y, vx: (Math.random()-0.5)*500, vy: (Math.random()-0.5)*500, life: 1.5, maxLife: 1.5 });
+                    }
+                    
+                    player.x -= (dx / dist) * 50;
+                    player.y -= (dy / dist) * 50;
+                }
+            } else if (taxMan.state === 'punching') {
+                taxMan.punchTimer -= dt;
+                if (taxMan.punchTimer <= 0) {
+                    taxMan.state = 'leaving';
+                    document.getElementById('tax-details').innerHTML = taxMan.lastInvoice;
+                    document.getElementById('tax-report').classList.remove('hidden');
+                    gameState = 'TAX_PAUSED';
+                }
+            } else if (taxMan.state === 'leaving') {
+                taxMan.y -= taxMan.speed * dt; 
+                taxMan.moveTime += dt;
+                if (taxMan.y < camera.y - 200 || taxMan.y > camera.y + canvas.height + 200) {
+                    taxMan.active = false;
+                    taxTimer = (chosenPath === 'coal' && currentPhase === 4) ? 15 : 30; 
+                }
+            }
+        }
+
+        // Battery Management
+        isBlackout = false;
+        if (hasRenewables && activeEnergy === 0) {
+            // Weather killed renewables. Need battery.
+            if (batteryCharge > 0) {
+                batteryCharge -= 20 * dt; // Drain
+                if (batteryCharge < 0) batteryCharge = 0;
+                // Fake the income & energy using battery
+                baseIncome = buildings.filter(b=>b.type==='solar').length * COSTS.solar.income + buildings.filter(b=>b.type==='wind').length * COSTS.wind.income;
+                activeEnergy = buildings.filter(b=>b.type==='solar').length * COSTS.solar.energy + buildings.filter(b=>b.type==='wind').length * COSTS.wind.energy;
+            } else {
+                isBlackout = true;
+                baseIncome = 0; // Market crash
+            }
+        } else if (activeEnergy > 0) {
+            batteryCharge += 10 * dt; // Charge
+            if (batteryCharge > maxBatteryCapacity) batteryCharge = maxBatteryCapacity;
+        }
+
+        money += baseIncome * dt;
+        if (currentPhase === 2) {
+            money -= 2 * dt; 
+            if (pollution <= 50 && money > 0) { gameState = 'TRANSITION_2'; document.getElementById('modal-phase2').classList.remove('hidden'); }
+        }
+        if (currentPhase === 1 && money >= 300) { gameState = 'TRANSITION_1'; document.getElementById('modal-phase1').classList.remove('hidden'); }
+        
+        if (currentPhase === 3) {
+            if (money >= 1000) { gameState = 'TRANSITION_3'; document.getElementById('modal-choice').classList.remove('hidden'); }
+        }
+
+        if (money < 0) {
+            return endGame(false, "BANKRUPTCY", "You ran out of capital and went bankrupt. The market is unforgiving.");
+        }
+
+        pollution = Math.max(0, pollution - passiveReduction);
+
+        if (currentWeather === 'RAINSTORM' || (pollution > 60 && Math.random() < 0.1)) {
+            let rainDrops = currentWeather === 'RAINSTORM' ? 5 : 1;
+            for(let i=0; i<rainDrops; i++) {
+                particles.push({ type: 'rain', x: camera.x + Math.random() * canvas.width, y: camera.y - 50, vx: -100, vy: 500, size: 2, life: 2, maxLife: 2 });
+            }
+        }
+        if (pollution > 20 && Math.random() < (pollution/100) * 0.2) { spawnSmoke(powerPlantZone.x + 145, powerPlantZone.y - 40, 1, pollution/100); spawnSmoke(powerPlantZone.x + 105, powerPlantZone.y - 40, 1, pollution/100); }
+
+        for (let i = particles.length - 1; i >= 0; i--) { 
+            let p = particles[i]; 
+            if (p.type === 'money') {
+                p.vx *= 0.9; p.vy *= 0.9;
+                p.x += p.vx * dt; p.y += p.vy * dt;
+                if (p.maxLife - p.life > 0.2 && taxMan.active) {
+                    let tx = taxMan.x - p.x, ty = taxMan.y - p.y, dist = Math.hypot(tx, ty);
+                    if (dist > 15) { p.x += (tx/dist)*800*dt; p.y += (ty/dist)*800*dt; } else p.life = 0;
+                }
+            } else {
+                p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt; 
+            }
+            p.life -= dt; 
+            if (p.life <= 0) particles.splice(i, 1); 
+        }
+
+        updateUI();
+
+        if (pollution >= 100) endGame(false, "SYSTEMIC FAILURE", "Ecological cascade triggered.");
+        else if (currentPhase === 4 && chosenPath === 'green' && activeEnergy >= 100 && money >= 1000000 && !isBlackout) endGame(true, "UTOPIA ACHIEVED", "You built a massive, stable, 100% clean energy grid.");
+        else if (currentPhase === 4 && chosenPath === 'coal' && money >= 1000000) endGame(true, "COAL MONOPOLY", "You ruined the atmosphere, but your bank account is legendary.");
+    }
+
+    function draw() {
+        let r, g, b;
+        if (pollution < 50) { let pct = pollution / 50; r = 74 + 106*pct; g = 222 - 72*pct; b = 128 - 78*pct; } 
+        else { let pct = (pollution - 50) / 50; r = 180; g = 150 - 90*pct; b = 50 - 20*pct; }
+        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.save();
+        if (screenShake > 0.5) {
+            ctx.translate(Math.random() * screenShake - screenShake / 2, Math.random() * screenShake - screenShake / 2);
+            screenShake *= 0.9;
+        }
+
+        ctx.save(); ctx.translate(-camera.x, -camera.y);
+
+        ctx.strokeStyle = `rgba(255,255,255,0.05)`; ctx.lineWidth = 2;
+        let startX = Math.floor(camera.x / 100) * 100, startY = Math.floor(camera.y / 100) * 100;
+        for(let x=startX; x<camera.x+canvas.width+100; x+=100) { ctx.beginPath(); ctx.moveTo(x, camera.y); ctx.lineTo(x, camera.y+canvas.height); ctx.stroke(); }
+        for(let y=startY; y<camera.y+canvas.height+100; y+=100) { ctx.beginPath(); ctx.moveTo(camera.x, y); ctx.lineTo(camera.x+canvas.width, y); ctx.stroke(); }
+
+        // Draw Sector Labels
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.font = '800 32px Inter';
+        ctx.fillText('SOLAR SECTOR', 600, 370);
+        ctx.fillText('WIND SECTOR', 1150, 370);
+        ctx.fillText('STORAGE ARRAY', 950, 920);
+
+        if (gameState === 'INTRO_ANIMATION') {
+            initialTrees.forEach(t => {
+                if (!t.destroyed) {
+                    ctx.fillStyle = '#78350f'; ctx.fillRect(t.x - 4, t.y - 10, 8, 20); ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(t.x, t.y - 20, 20, 0, Math.PI*2); ctx.fill();
+                }
+            });
+            
+            introBuilders.forEach(b => {
+                ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(b.x, b.y - 5, 6, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#2563eb'; ctx.fillRect(b.x - 5, b.y - 2, 10, 10);
+            });
+        }
+
+        let mineAlpha = 1;
+        if (gameState === 'INTRO_ANIMATION') {
+            if (introTimer < 7) mineAlpha = 0;
+            else mineAlpha = Math.min(1, (introTimer - 7) / 2.5);
+        }
+        ctx.globalAlpha = mineAlpha;
+
+        ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.roundRect(coalZone.x, coalZone.y, coalZone.width, coalZone.height, 20); ctx.fill();
+        ctx.fillStyle = '#000'; for(let i=0; i<15; i++) { ctx.beginPath(); ctx.arc(coalZone.x+30+(i*17)%140, coalZone.y+30+(i*23)%140, 15, 0, Math.PI*2); ctx.fill(); }
+        ctx.fillStyle = '#fff'; ctx.font = '16px Inter'; ctx.fillText('COAL SEAM', coalZone.x + 20, coalZone.y - 10);
+
+        if (currentPhase === 4 && chosenPath === 'green') {
+            ctx.fillStyle = '#442222'; ctx.fillRect(powerPlantZone.x, powerPlantZone.y, powerPlantZone.width, powerPlantZone.height);
+            ctx.fillStyle = '#221111'; ctx.fillRect(powerPlantZone.x + 95, powerPlantZone.y - 60, 20, 80); ctx.fillRect(powerPlantZone.x + 135, powerPlantZone.y - 60, 20, 80);
+            ctx.fillStyle = '#ef4444'; ctx.fillText('PLANT SHUTDOWN (BANNED)', powerPlantZone.x, powerPlantZone.y - 80);
+        } else {
+            ctx.fillStyle = '#444'; ctx.fillRect(powerPlantZone.x, powerPlantZone.y, powerPlantZone.width, powerPlantZone.height);
+            ctx.fillStyle = '#222'; ctx.fillRect(powerPlantZone.x + 95, powerPlantZone.y - 60, 20, 80); ctx.fillRect(powerPlantZone.x + 135, powerPlantZone.y - 60, 20, 80);
+            ctx.fillStyle = '#fff'; ctx.fillText('POWER PLANT (USE COAL)', powerPlantZone.x, powerPlantZone.y - 80);
+        }
+        
+        ctx.globalAlpha = 1;
+
+        buildings.forEach(b => {
+            if (b.type === 'solar') {
+                ctx.fillStyle = (currentWeather === 'NIGHT' || b.needsStormRepair || b.age >= b.nextRegularRepair) ? '#111827' : '#1e3a8a';
+                ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 2;
+                if(b.needsStormRepair) ctx.strokeStyle = '#ef4444'; 
+                for (let p=0; p<3; p++) {
+                    ctx.fillRect(b.x - 30 + (p*22), b.y - 20, 18, 40); 
+                    ctx.strokeRect(b.x - 30 + (p*22), b.y - 20, 18, 40);
+                }
+                if(b.needsStormRepair || b.age >= b.nextRegularRepair) {
+                    ctx.fillStyle = '#ef4444'; ctx.font = 'bold 12px Inter'; ctx.fillText('BROKEN', b.x - 25, b.y + 5);
+                }
+            } else if (b.type === 'wind') {
+                ctx.save();
+                ctx.translate(b.x, b.y);
+                ctx.scale(1.5, 1.5);
+                ctx.fillStyle = '#d1d5db'; ctx.fillRect(-4, -40, 8, 40);
+                
+                // If it is broken from age or a storm, don't spin it
+                let isFunctional = (b.age < b.nextRegularRepair) && !b.needsStormRepair;
+                
+                ctx.save(); ctx.translate(0, -40); 
+                if(currentWeather !== 'RAINSTORM' && isFunctional) ctx.rotate(b.timer * 3);
+                ctx.fillStyle = '#f3f4f6'; ctx.fillRect(-2, -30, 4, 30); ctx.rotate(Math.PI*2/3); ctx.fillRect(-2, -30, 4, 30); ctx.rotate(Math.PI*2/3); ctx.fillRect(-2, -30, 4, 30);
+                ctx.restore();
+                
+                if(!isFunctional) {
+                    ctx.fillStyle = '#ef4444'; ctx.font = 'bold 10px Inter'; ctx.fillText('BROKEN', -20, 10);
+                }
+                ctx.restore();
+            } else if (b.type === 'battery') {
+                ctx.fillStyle = '#4b5563'; ctx.fillRect(b.x - 20, b.y - 15, 40, 30);
+                let chargePct = maxBatteryCapacity > 0 ? batteryCharge / maxBatteryCapacity : 0;
+                ctx.fillStyle = '#facc15'; ctx.fillRect(b.x - 18, b.y - 13, 36 * chargePct, 26);
+            } else if (b.type === 'tree') {
+                ctx.fillStyle = '#78350f'; ctx.fillRect(b.x - 4, b.y - 10, 8, 20); ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(b.x, b.y - 20, 20, 0, Math.PI*2); ctx.fill();
+            }
+        });
+
+        // Draw Janitor
+        if (janitor.active) {
+            ctx.save(); ctx.translate(janitor.x, janitor.y);
+            let jWobbleL = janitor.moveTime > 0 ? Math.sin(janitor.moveTime * 15) * 6 : 0;
+            let jWobbleR = janitor.moveTime > 0 ? Math.sin(janitor.moveTime * 15 + Math.PI) * 6 : 0;
+            let bodyWobble = janitor.moveTime > 0 ? Math.sin(janitor.moveTime * 15) * 4 : 0;
+
+            ctx.strokeStyle = '#374151'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-6, 15 + jWobbleL); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(6, 15 + jWobbleR); ctx.stroke();
+
+            // Body
+            ctx.fillStyle = '#1e3a8a'; 
+            ctx.beginPath(); ctx.roundRect(-10, -14 + bodyWobble, 20, 18, 4); ctx.fill();
+
+            // Cart
+            let cx = janitor.dir * 22;
+            let cy = bodyWobble;
+            
+            ctx.save();
+            ctx.translate(cx, cy);
+            // Wheels
+            ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-6, 12, 4, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(6, 12, 4, 0, Math.PI*2); ctx.fill();
+            // Cart Box
+            ctx.fillStyle = '#9ca3af'; ctx.fillRect(-10, -5, 20, 15);
+            ctx.fillStyle = '#6b7280'; ctx.fillRect(-10, -5, 20, 4); 
+            // Bucket & Mop
+            ctx.fillStyle = '#3b82f6'; ctx.fillRect(-6, -15, 12, 10); 
+            ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(2, -5); ctx.lineTo(10 + (janitor.dir*5), -25); ctx.stroke(); 
+            ctx.restore();
+
+            // Arms reaching for cart or working
+            ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 4;
+            if (janitor.state === 'working') {
+                let workWobble = Math.sin(janitor.workTimer * 20) * 5;
+                ctx.beginPath(); ctx.moveTo(-10, -10 + bodyWobble); ctx.lineTo(cx - 5, -15 + workWobble); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(10, -10 + bodyWobble); ctx.lineTo(cx + 5, -15 - workWobble); ctx.stroke();
+                ctx.fillStyle = '#9ca3af'; ctx.fillRect(cx - 2, -20 + workWobble, 4, 10);
+            } else {
+                ctx.beginPath(); ctx.moveTo(-10, -10 + bodyWobble); ctx.lineTo(cx - (janitor.dir*10), cy - 2); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(10, -10 + bodyWobble); ctx.lineTo(cx - (janitor.dir*5), cy - 2); ctx.stroke();
+            }
+
+            // Head and Hat
+            ctx.fillStyle = '#fca5a5'; ctx.beginPath(); ctx.arc(0, -20 + bodyWobble, 6, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.arc(0, -22 + bodyWobble, 6, Math.PI, 0); ctx.fill();
+            ctx.fillRect(-8, -22 + bodyWobble, 16, 2);
+            
+            ctx.restore();
+        }
+
+        // Draw Player
+        ctx.save(); ctx.translate(player.x, player.y);
+        
+        if (player.knockdownTimer > 0) {
+            ctx.rotate(Math.PI / 2);
+            ctx.translate(0, 15);
+        }
+        
+        let footWobbleL = (player.moveTime > 0 && player.knockdownTimer <= 0) ? Math.sin(player.moveTime * 15) * 6 : 0;
+        let footWobbleR = (player.moveTime > 0 && player.knockdownTimer <= 0) ? Math.sin(player.moveTime * 15 + Math.PI) * 6 : 0;
+        
+        ctx.strokeStyle = '#374151'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(-7, 20 + footWobbleL); ctx.stroke(); 
+        ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(7, 20 + footWobbleR); ctx.stroke(); 
+        
+        ctx.fillStyle = '#f3f4f6'; ctx.beginPath(); ctx.roundRect(-12, -18, 24, 22, 4); ctx.fill();
+        ctx.fillStyle = '#5c4033'; ctx.beginPath(); ctx.roundRect(-12, -18, 7, 22, 2); ctx.fill(); ctx.beginPath(); ctx.roundRect(5, -18, 7, 22, 2); ctx.fill(); 
+        ctx.fillStyle = '#1d4ed8'; ctx.fillRect(-2, -18, 4, 15); ctx.beginPath(); ctx.moveTo(-2, -3); ctx.lineTo(2, -3); ctx.lineTo(0, 2); ctx.fill();
+        
+        let ext = player.armExt || 0;
+        let tStr = (player.armWave || 0) * 12; 
+        
+        ctx.strokeStyle = '#f3f4f6'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; 
+        let lHandX, lHandY, rHandX, rHandY;
+        
+        ctx.beginPath(); ctx.moveTo(-10, -12);
+        for(let i=1; i<=15; i++) { 
+            let idleX = i <= 7.5 ? -10 + (i/7.5)*(-6) : -16 + ((i-7.5)/7.5)*(-4);
+            let idleY = i <= 7.5 ? -12 + (i/7.5)*(6) : -6 + ((i-7.5)/7.5)*(4);
+            let moveX = -10 - (i * 1.5);
+            let moveY = -12 + (i * 0.8) + (Math.sin(tStr - i*0.3) * 6 * (i/15));
+            lHandX = idleX + (moveX - idleX) * ext;
+            lHandY = idleY + (moveY - idleY) * ext;
+            ctx.lineTo(lHandX, lHandY);
+        }
+        ctx.stroke();
+        
+        ctx.beginPath(); ctx.moveTo(10, -12);
+        for(let i=1; i<=15; i++) { 
+            let idleX = i <= 7.5 ? 10 + (i/7.5)*(6) : 16 + ((i-7.5)/7.5)*(4);
+            let idleY = i <= 7.5 ? -12 + (i/7.5)*(6) : -6 + ((i-7.5)/7.5)*(4);
+            let moveX = 10 + (i * 1.5);
+            let moveY = -12 + (i * 0.8) + (Math.sin(tStr + Math.PI - i*0.3) * 6 * (i/15));
+            rHandX = idleX + (moveX - idleX) * ext;
+            rHandY = idleY + (moveY - idleY) * ext;
+            ctx.lineTo(rHandX, rHandY);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = '#111827'; 
+        ctx.beginPath(); ctx.arc(lHandX, lHandY, 4, 0, Math.PI*2); ctx.fill(); 
+        ctx.beginPath(); ctx.arc(rHandX, rHandY, 4, 0, Math.PI*2); ctx.fill();
+        
+        ctx.fillStyle = '#fca5a5'; ctx.beginPath(); ctx.arc(0, -25, 7, 0, Math.PI*2); ctx.fill();
+        
+        // Draw Smiley/Sad Mouth
+        ctx.strokeStyle = '#111827'; 
+        ctx.lineWidth = 1.5; 
+        ctx.beginPath();
+        if (taxMan.active || pollution >= 50) {
+            ctx.arc(0, -22, 3, 1.1 * Math.PI, 1.9 * Math.PI); // Frown
+        } else {
+            ctx.arc(0, -26, 3, 0.1 * Math.PI, 0.9 * Math.PI); // Smile
+        }
+        ctx.stroke();
+
+        for(let i=0; i<player.inventory; i++) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(0, -40-(i*12), 8, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(-2, -42-(i*12), 2, 0, Math.PI*2); ctx.fill(); }
+        if (player.actionTimer > 0) { ctx.fillStyle = '#374151'; ctx.fillRect(-20, 25, 40, 6); ctx.fillStyle = '#4ade80'; ctx.fillRect(-19, 26, 38*(player.actionTimer/player.actionMax), 4); }
+        ctx.restore();
+
+        // Draw Tax Man
+        if (taxMan.active) {
+            ctx.save(); ctx.translate(taxMan.x, taxMan.y);
+            let taxWobbleL = taxMan.moveTime > 0 ? Math.sin(taxMan.moveTime * 15) * 6 : 0;
+            let taxWobbleR = taxMan.moveTime > 0 ? Math.sin(taxMan.moveTime * 15 + Math.PI) * 6 : 0;
+            let taxBodyWobble = taxMan.moveTime > 0 ? Math.sin(taxMan.moveTime * 15) * 8 : 0;
+            
+            let punchDir = player.x < taxMan.x ? -1 : 1; 
+            let punchExtL = (taxMan.state === 'punching' && punchDir === -1) ? 25 : 0;
+            let punchExtR = (taxMan.state === 'punching' && punchDir === 1) ? 25 : 0;
+
+            ctx.strokeStyle = '#000'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-10, 20 + taxWobbleL); ctx.stroke(); 
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(10, 20 + taxWobbleR); ctx.stroke(); 
+            
+            ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.roundRect(-12, -18, 24, 22, 4); ctx.fill();
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(-2, -18, 4, 15); 
+            
+            ctx.strokeStyle = '#111827'; ctx.lineWidth = 6; 
+            ctx.beginPath(); ctx.moveTo(-10, -12); ctx.lineTo(-22 - punchExtL, -5 + taxBodyWobble); ctx.stroke(); 
+            ctx.beginPath(); ctx.moveTo(10, -12); ctx.lineTo(22 + punchExtR, -5 - taxBodyWobble); ctx.stroke(); 
+            
+            ctx.fillStyle = '#fca5a5'; 
+            ctx.beginPath(); ctx.arc(-22 - punchExtL, -5 + taxBodyWobble, 4 + (punchExtL?4:0), 0, Math.PI*2); ctx.fill(); 
+            ctx.beginPath(); ctx.arc(22 + punchExtR, -5 - taxBodyWobble, 4 + (punchExtR?4:0), 0, Math.PI*2); ctx.fill();
+            
+            ctx.beginPath(); ctx.arc(0, -25, 7, 0, Math.PI*2); ctx.fill();
+            
+            ctx.fillStyle = '#ef4444'; ctx.font = 'bold 12px Inter'; ctx.textAlign = 'center';
+            ctx.fillText('DA TAXMAN', 0, -45);
+            ctx.textAlign = 'left';
+            ctx.restore();
+        }
+
+        particles.forEach(p => {
+            if (p.type === 'text') { ctx.fillStyle = p.color; ctx.globalAlpha = p.life/p.maxLife; ctx.font = 'bold 16px Inter'; ctx.fillText(p.text, p.x, p.y); ctx.globalAlpha = 1; } 
+            else if (p.type === 'smoke') { ctx.fillStyle = `rgba(40,40,40,${(p.life/p.maxLife)*0.7})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); } 
+            else if (p.type === 'rain') { ctx.fillStyle = 'rgba(150,200,255,0.6)'; ctx.fillRect(p.x, p.y, p.size, p.size*5); }
+            else if (p.type === 'money') { ctx.fillStyle = '#4ade80'; ctx.font = 'bold 18px Inter'; ctx.fillText('$', p.x, p.y); }
+        });
+
+        if (currentWeather === 'NIGHT') { ctx.fillStyle = 'rgba(0, 0, 20, 0.6)'; ctx.resetTransform(); ctx.fillRect(0,0,canvas.width,canvas.height); }
+        else if (currentWeather === 'RAINSTORM') { ctx.fillStyle = 'rgba(50, 60, 80, 0.4)'; ctx.resetTransform(); ctx.fillRect(0,0,canvas.width,canvas.height); }
+        
+        if (pollution > 20) { ctx.resetTransform(); let ints = (pollution-20)/80; let grad = ctx.createRadialGradient(canvas.width/2, canvas.height/2, canvas.height/4, canvas.width/2, canvas.height/2, canvas.width); grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, `rgba(50,50,40,${ints*0.9})`); ctx.fillStyle = grad; ctx.fillRect(0,0,canvas.width,canvas.height); }
+        ctx.restore();
+    }
+
+    function updateUI() {
+        uiMoney.innerText = `$${Math.floor(money)}`;
+        uiInventory.innerText = `${player.inventory} / ${player.maxInventory}`;
+        uiEnergy.innerText = `${activeEnergy} kW`;
+        
+        let chargePct = maxBatteryCapacity > 0 ? Math.floor((batteryCharge / maxBatteryCapacity) * 100) : 0;
+        uiBattery.innerText = `${chargePct}%`;
+
+        uiWeather.innerText = currentWeather;
+        if (currentWeather === 'SUNNY') uiWeather.className = "text-lg font-black text-yellow-400";
+        else if (currentWeather === 'WINDY') uiWeather.className = "text-lg font-black text-blue-300";
+        else if (currentWeather === 'RAINSTORM') uiWeather.className = "text-lg font-black text-blue-500 animate-pulse";
+        else uiWeather.className = "text-lg font-black text-gray-400";
+
+        if (isBlackout) { uiGrid.innerText = "BLACKOUT"; uiGrid.className = "text-lg font-black text-red-500 animate-pulse"; } 
+        else { uiGrid.innerText = "STABLE"; uiGrid.className = "text-lg font-black text-green-400"; }
+
+        let pPct = Math.min(100, Math.max(0, pollution));
+        uiPollutionPct.innerText = `${Math.floor(pPct)}%`;
+        uiPollutionBar.style.width = `${pPct}%`;
+        
+        if (pPct < 30) { uiPollutionBar.className = "h-full progress-bar bg-green-500"; uiStatusText.innerText = "Air optimal."; uiStatusText.className = "text-xs mt-1 text-green-400"; } 
+        else if (pPct < 70) { uiPollutionBar.className = "h-full progress-bar bg-yellow-500"; uiStatusText.innerText = "Warning: Smog."; uiStatusText.className = "text-xs mt-1 text-yellow-400"; } 
+        else { uiPollutionBar.className = "h-full progress-bar bg-red-600 animate-pulse"; uiStatusText.innerText = "CRITICAL: Acid rain."; uiStatusText.className = "text-xs mt-1 text-red-500 font-bold"; }
+
+        const objText = document.getElementById('ui-objective-text');
+        const buildMenu = document.getElementById('build-menu');
+        if (currentPhase === 1) { objText.innerText = "Phase 1: Mine Coal. Generate $300 Capital."; buildMenu.classList.add('hidden'); } 
+        else if (currentPhase === 2) { objText.innerText = `Phase 2: Plant Trees to reduce Smog.`; buildMenu.classList.remove('hidden'); btnSolar.style.display = 'none'; btnWind.style.display = 'none'; btnBattery.style.display = 'none'; btnTree.style.display = 'flex'; } 
+        else if (currentPhase === 3) {
+            buildMenu.classList.remove('hidden');
+            objText.innerText = "Phase 3: Survive grid shifts. Generate $1000 capital.";
+            btnSolar.style.display = 'flex'; btnWind.style.display = 'flex'; btnBattery.style.display = 'none'; btnTree.style.display = 'flex';
+        }
+        else if (currentPhase === 4) {
+            buildMenu.classList.remove('hidden');
+            if (chosenPath === 'green') {
+                objText.innerText = "Phase 4 (Green): 100kW grid & $1M. COAL IS BANNED.";
+                btnSolar.style.display = 'flex'; btnWind.style.display = 'flex'; btnBattery.style.display = 'flex'; btnTree.style.display = 'flex';
+            } else {
+                objText.innerText = "Phase 4 (Coal): Endgame Capitalism. Hoard $1M. Survive the collapse.";
+                btnSolar.style.display = 'none'; btnWind.style.display = 'none'; btnBattery.style.display = 'none'; btnTree.style.display = 'flex';
+            }
+        }
+
+        const upDivider = document.getElementById('upgrade-divider');
+        const btnUpSolar = document.getElementById('btn-up-solar');
+        const btnUpWind = document.getElementById('btn-up-wind');
+        const btnUpBattery = document.getElementById('btn-up-battery');
+
+        if (currentPhase >= 3 && chosenPath !== 'coal') {
+            upDivider.style.display = 'flex'; btnUpSolar.style.display = 'flex'; btnUpWind.style.display = 'flex'; btnUpBattery.style.display = 'flex';
+        } else {
+            upDivider.style.display = 'none'; btnUpSolar.style.display = 'none'; btnUpWind.style.display = 'none'; btnUpBattery.style.display = 'none';
+        }
+
+        btnUpSolar.disabled = money < upgrades.solar.cost;
+        document.getElementById('lbl-lvl-solar').innerText = `Lvl ${upgrades.solar.level}`;
+        document.getElementById('lbl-cost-solar').innerText = `Cost: $${upgrades.solar.cost}`;
+
+        btnUpWind.disabled = money < upgrades.wind.cost;
+        document.getElementById('lbl-lvl-wind').innerText = `Lvl ${upgrades.wind.level}`;
+        document.getElementById('lbl-cost-wind').innerText = `Cost: $${upgrades.wind.cost}`;
+
+        btnUpBattery.disabled = money < upgrades.battery.cost;
+        document.getElementById('lbl-lvl-battery').innerText = `Lvl ${upgrades.battery.level}`;
+        document.getElementById('lbl-cost-battery').innerText = `Cost: $${upgrades.battery.cost}`;
+
+        btnSolar.disabled = money < COSTS.solar.price; btnWind.disabled = money < COSTS.wind.price; btnBattery.disabled = money < COSTS.battery.price; btnTree.disabled = money < COSTS.tree.price;
+    }
+
+    function gameLoop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        let dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+        lastTime = timestamp;
+        update(dt); draw(); requestAnimationFrame(gameLoop);
+    }
+
+    function startGame() { 
+        document.getElementById('modal-intro').classList.add('hidden'); 
+        gameState = 'INTRO_ANIMATION'; 
+        currentPhase = 1; 
+        money = 0; 
+        pollution = 0; 
+        introTimer = 0;
+        initialTrees = [];
+        introBuilders = [];
+        player.x = 1000;
+        player.y = 750;
+        for (let i = 0; i < 60; i++) {
+            initialTrees.push({ x: 650 + Math.random() * 800, y: 550 + Math.random() * 300, destroyed: false });
+        }
+        for (let i = 0; i < 8; i++) {
+            introBuilders.push({ x: 1000, y: 750, speed: 100 + Math.random() * 50, target: null });
+        }
+
+        player.baseSpeed = 300;
+        player.maxInventory = 5;
+
+        janitor.active = false;
+        janitor.state = 'idle';
+        janitor.target = null;
+
+        COSTS.solar.income = 6; COSTS.solar.energy = 10;
+        COSTS.wind.income = 12; COSTS.wind.energy = 20;
+        COSTS.battery.capacity = 100;
+        upgrades.solar.level = 1; upgrades.solar.cost = 1000;
+        upgrades.wind.level = 1; upgrades.wind.cost = 1500;
+        upgrades.battery.level = 1; upgrades.battery.cost = 1000;
+
+        lastTime = performance.now(); 
+        requestAnimationFrame(gameLoop); 
+    }
+    
+    function startPhase2() { document.getElementById('modal-phase1').classList.add('hidden'); gameState = 'PLAYING'; currentPhase = 2; lastTime = performance.now(); }
+    function startPhase3() { document.getElementById('modal-phase2').classList.add('hidden'); gameState = 'PLAYING'; currentPhase = 3; lastTime = performance.now(); }
+    
+    function choosePath(path) {
+        chosenPath = path;
+        document.getElementById('modal-choice').classList.add('hidden');
+        if (path === 'green') {
+            document.getElementById('modal-phase4-green').classList.remove('hidden');
+        } else {
+            document.getElementById('modal-phase4-coal').classList.remove('hidden');
+        }
+    }
+    
+    function startPhase4Green() { document.getElementById('modal-phase4-green').classList.add('hidden'); gameState = 'PLAYING'; currentPhase = 4; lastTime = performance.now(); }
+    function startPhase4Coal() { document.getElementById('modal-phase4-coal').classList.add('hidden'); gameState = 'PLAYING'; currentPhase = 4; lastTime = performance.now(); }
+    
+    function closeTaxReport() { document.getElementById('tax-report').classList.add('hidden'); gameState = 'PLAYING'; lastTime = performance.now(); }
+    function endGame(isVictory, titleText, descText) { gameState = isVictory ? 'VICTORY' : 'GAMEOVER'; const modal = document.getElementById('modal-end'); document.getElementById('end-title').innerText = titleText; document.getElementById('end-desc').innerText = descText; document.getElementById('end-title').className = isVictory ? "text-4xl font-black mb-4 text-green-400" : "text-4xl font-black mb-4 text-red-600"; modal.classList.remove('hidden'); }
+
+    resizeCanvas(); draw();
+</script>
+</body>
+</html>
